@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò chơi Ô chữ Vật Lý: Lực và Tác dụng của lực</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --success-color: #27ae60;
+            --error-color: #e74c3c;
+            --accent-color: #3498db;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        h1 { color: var(--primary-color); text-align: center; }
+
+        .game-area {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        .question-list {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 5px solid var(--accent-color);
+        }
+
+        .question-item {
+            margin-bottom: 15px;
+            cursor: pointer;
+            padding: 8px;
+            transition: 0.3s;
+        }
+
+        .question-item:hover { background: #eef2f3; }
+
+        .crossword-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .row-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .row-label { font-weight: bold; width: 60px; }
+
+        .cells { display: flex; gap: 5px; }
+
+        .cell {
+            width: 35px;
+            height: 35px;
+            border: 2px solid #bdc3c7;
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+            border-radius: 4px;
+            font-size: 18px;
+        }
+
+        .cell.correct {
+            background-color: var(--success-color);
+            color: white;
+            border-color: #219150;
+            transition: all 0.5s ease;
+        }
+
+        .controls {
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        button {
+            padding: 10px 25px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            transition: 0.3s;
+            margin: 5px;
+        }
+
+        .btn-check { background: var(--accent-color); color: white; }
+        .btn-clear { background: var(--error-color); color: white; }
+
+        #congrats-msg {
+            display: none;
+            color: var(--success-color);
+            font-weight: bold;
+            font-size: 24px;
+            margin: 20px 0;
+            text-align: center;
+            animation: bounce 1s infinite;
+        }
+
+        #save-section {
+            display: none;
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px dashed var(--accent-color);
+        }
+
+        .leaderboard {
+            margin-top: 40px;
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .leaderboard th, .leaderboard td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .leaderboard th { background: var(--primary-color); color: white; }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Ô CHỮ VẬT LÝ: LỰC</h1>
+
+    <div class="game-area">
+        <div class="question-list" id="questions">
+            </div>
+
+        <div class="crossword-grid" id="grid">
+            </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-check" onclick="checkAnswers()">Kiểm tra kết quả</button>
+        <div id="congrats-msg">🎉 Chúc mừng em đã hoàn thành! 🎉</div>
+        
+        <div id="save-section">
+            <input type="text" id="student-name" placeholder="Nhập tên của em...">
+            <button class="btn-check" onclick="saveScore()">Lưu điểm</button>
+        </div>
+    </div>
+
+    <hr>
+    <h3>Bảng Thống kê (Leaderboard)</h3>
+    <table class="leaderboard" id="scoreTable">
+        <thead>
+            <tr>
+                <th>Hạng</th>
+                <th>Tên học sinh</th>
+                <th>Số câu đúng</th>
+                <th>Thời gian</th>
+            </tr>
+        </thead>
+        <tbody id="leaderboard-body"></tbody>
+    </table>
+    <button class="btn-clear" style="margin-top:10px" onclick="clearHistory()">Xóa lịch sử</button>
+</div>
+
+<audio id="sound-correct" src="https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3"></audio>
+
+<script>
+    const data = [
+        { q: "Sự thay đổi chuyển động của xe khi người mẹ đẩy hoặc kéo nhẹ xe.", a: "BIENDOITRANGTHAI", label: "Câu 1" },
+        { q: "Hình dạng và chuyển động của vật khi bị lực tác dụng.", a: "BIENDANG", label: "Câu 2" },
+        { q: "Lực tiếp xúc xuất hiện khi vật gây ra lực ... với vật chịu tác dụng.", a: "TIEPXUC", label: "Câu 3" },
+        { q: "Đơn vị đo lực là gì?", a: "NIUTON", label: "Câu 4" },
+        { q: "Khi dùng lực kế phải điều chỉnh lực kế về số mấy?", a: "KHONG", label: "Câu 5" },
+        { q: "Mũi tên dùng để ... các đặc trưng của lực.", a: "BIEUDIEN", label: "Câu 6" }
+    ];
+
+    let startTime = Date.now();
+    let score = 0;
+
+    // Khởi tạo trò chơi
+    function initGame() {
+        const questionsDiv = document.getElementById('questions');
+        const gridDiv = document.getElementById('grid');
+
+        data.forEach((item, index) => {
+            // Hiển thị câu hỏi
+            questionsDiv.innerHTML += `<div class="question-item"><strong>${item.label}:</strong> ${item.q}</div>`;
+
+            // Tạo ô nhập
+            let rowHtml = `
+                <div class="row-container">
+                    <span class="row-label">${item.label}</span>
+                    <div class="cells" id="row-${index}">
+            `;
+            for (let i = 0; i < item.a.length; i++) {
+                rowHtml += `<input type="text" class="cell" maxlength="1" id="cell-${index}-${i}">`;
+            }
+            rowHtml += `</div></div>`;
+            gridDiv.innerHTML += rowHtml;
+        });
+        updateLeaderboard();
+    }
+
+    function checkAnswers() {
+        let allCorrect = true;
+        let currentScore = 0;
+        const correctSound = document.getElementById('sound-correct');
+
+        data.forEach((item, rowIndex) => {
+            let userAnswer = "";
+            for (let i = 0; i < item.a.length; i++) {
+                userAnswer += document.getElementById(`cell-${rowIndex}-${i}`).value.toUpperCase();
+            }
+
+            if (userAnswer === item.a) {
+                currentScore++;
+                // Hiệu ứng đúng
+                for (let i = 0; i < item.a.length; i++) {
+                    document.getElementById(`cell-${rowIndex}-${i}`).classList.add('correct');
+                }
+            } else {
+                allCorrect = false;
+            }
+        });
+
+        score = currentScore;
+
+        if (allCorrect) {
+            correctSound.play();
+            document.getElementById('congrats-msg').style.display = 'block';
+            document.getElementById('save-section').style.display = 'block';
+        } else {
+            alert(`Bạn đã trả lời đúng ${currentScore}/${data.length} câu. Hãy cố gắng nhé!`);
+        }
+    }
+
+    function saveScore() {
+        const name = document.getElementById('student-name').value;
+        if (!name) {
+            alert("Vui lòng nhập tên!");
+            return;
+        }
+
+        const endTime = Date.now();
+        const duration = Math.floor((endTime - startTime) / 1000);
+        const timeStr = `${Math.floor(duration / 60)}phút ${duration % 60}giây`;
+
+        const newRecord = { name, score, time: timeStr, timestamp: Date.now() };
+        
+        let history = JSON.parse(localStorage.getItem('physics_crossword_scores')) || [];
+        history.unshift(newRecord);
+        history = history.slice(0, 10); // Giữ tối đa 10 lượt
+
+        localStorage.setItem('physics_crossword_scores', JSON.stringify(history));
+        
+        updateLeaderboard();
+        document.getElementById('save-section').style.display = 'none';
+        alert("Đã lưu điểm thành công!");
+    }
+
+    function updateLeaderboard() {
+        const history = JSON.parse(localStorage.getItem('physics_crossword_scores')) || [];
+        const tbody = document.getElementById('leaderboard-body');
+        tbody.innerHTML = "";
+
+        history.forEach((record, index) => {
+            tbody.innerHTML += `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td>${record.name}</td>
+                    <td>${record.score}/6</td>
+                    <td>${record.time}</td>
+                </tr>
+            `;
+        });
+    }
+
+    function clearHistory() {
+        if(confirm("Bạn có chắc chắn muốn xóa bảng điểm?")) {
+            localStorage.removeItem('physics_crossword_scores');
+            updateLeaderboard();
+        }
+    }
+
+    window.onload = initGame;
+</script>
+
+</body>
+</html>
